@@ -1,0 +1,57 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+const CreateNote = z.object({
+  characterId: z.string().min(1),
+  category: z.string().trim().min(1).max(40).default("shared"),
+  content: z.string().trim().min(1).max(5000)
+});
+const DeleteNote = z.object({ characterId: z.string().min(1), noteId: z.string().min(1) });
+
+export async function GET(req: Request) {
+  const session = await auth();
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const characterId = new URL(req.url).searchParams.get("characterId");
+  if (!characterId) return NextResponse.json({ error: "characterId is required" }, { status: 400 });
+  const companion = await prisma.companion.findFirst({
+    where: { id: characterId, userId: session.user.id }, select: { id: true }
+  });
+  if (!companion) return NextResponse.json({ error: "Companion not found" }, { status: 404 });
+  const notes = await prisma.sharedNote.findMany({
+    where: { companionId: companion.id }, orderBy: { updatedAt: "desc" }
+  });
+  return NextResponse.json({ notes });
+}
+
+export async function POST(req: Request) {
+  const session = await auth();
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const parsed = CreateNote.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Invalid request", details: parsed.error.flatten() }, { status: 400 });
+  const companion = await prisma.companion.findFirst({
+    where: { id: parsed.data.characterId, userId: session.user.id }, select: { id: true }
+  });
+  if (!companion) return NextResponse.json({ error: "Companion not found" }, { status: 404 });
+  const note = await prisma.sharedNote.create({
+    data: { companionId: companion.id, category: parsed.data.category, content: parsed.data.content }
+  });
+  return NextResponse.json({ note }, { status: 201 });
+}
+
+export async function DELETE(req: Request) {
+  const session = await auth();
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const parsed = DeleteNote.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  const companion = await prisma.companion.findFirst({
+    where: { id: parsed.data.characterId, userId: session.user.id }, select: { id: true }
+  });
+  if (!companion) return NextResponse.json({ error: "Companion not found" }, { status: 404 });
+  const result = await prisma.sharedNote.deleteMany({
+    where: { id: parsed.data.noteId, companionId: companion.id }
+  });
+  if (!result.count) return NextResponse.json({ error: "Note not found" }, { status: 404 });
+  return NextResponse.json({ deleted: true });
+}

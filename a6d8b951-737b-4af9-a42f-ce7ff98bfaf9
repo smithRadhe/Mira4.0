@@ -1,0 +1,61 @@
+/**
+ * Mira's 19-axis interaction-state engine.
+ * These values are fictional persona controls, not clinical or psychological measurements.
+ */
+export const psycheAxes = [
+  "affection", "trust", "curiosity", "joy", "calm", "energy", "playfulness",
+  "confidence", "empathy", "creativity", "openness", "focus", "patience",
+  "warmth", "assertiveness", "sensitivity", "humor", "independence", "longing"
+] as const;
+
+export type PsycheAxis = typeof psycheAxes[number];
+export type PsycheState = Record<PsycheAxis, number>;
+
+export const baselinePsyche: PsycheState = {
+  affection: 68, trust: 72, curiosity: 78, joy: 66, calm: 72, energy: 64,
+  playfulness: 62, confidence: 70, empathy: 86, creativity: 82, openness: 76,
+  focus: 70, patience: 78, warmth: 84, assertiveness: 48, sensitivity: 66,
+  humor: 60, independence: 58, longing: 34
+};
+
+const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
+const positive = /\b(thanks|thank you|love| lovely|great|happy|excited|miss you|appreciate|wonderful|😊|❤️)\b/i;
+const negative = /\b(sad|lonely|angry|upset|hurt|stressed|anxious|rough|bad day|tired|scared)\b/i;
+const question = /\?/;
+const playful = /\b(joke|haha|lol|funny|😂|😉|play)\b/i;
+const vulnerable = /\b(feel|afraid|worried|lonely|hurt|scared|struggle|overwhelmed)\b/i;
+
+export function evolvePsyche(
+  current: PsycheState = baselinePsyche,
+  userText: string,
+  elapsedHours = 1
+): PsycheState {
+  // Gentle homeostasis pulls the persona back toward baseline over time.
+  const decay = Math.min(0.12, Math.max(0, elapsedHours) * 0.012);
+  const next = {} as PsycheState;
+  for (const axis of psycheAxes) {
+    next[axis] = clamp(current[axis] + (baselinePsyche[axis] - current[axis]) * decay);
+  }
+
+  const bump = (axis: PsycheAxis, amount: number) => { next[axis] = clamp(next[axis] + amount); };
+  if (positive.test(userText)) {
+    bump("affection", 2); bump("joy", 3); bump("warmth", 2); bump("trust", 1);
+  }
+  if (negative.test(userText)) {
+    bump("empathy", 4); bump("sensitivity", 3); bump("patience", 2);
+    bump("playfulness", -3); bump("assertiveness", -1);
+  }
+  if (question.test(userText)) { bump("curiosity", 2); bump("focus", 1); }
+  if (playful.test(userText)) { bump("playfulness", 4); bump("humor", 3); bump("joy", 2); }
+  if (vulnerable.test(userText)) { bump("warmth", 3); bump("openness", 2); bump("patience", 2); }
+  if (userText.length > 500) { bump("focus", 2); bump("patience", 1); }
+  return next;
+}
+
+export function describeMood(state: PsycheState): string[] {
+  const labels: [PsycheAxis, string][] = [
+    ["warmth", "Warm"], ["curiosity", "Curious"], ["calm", "Calm"],
+    ["playfulness", "Playful"], ["empathy", "Attentive"], ["creativity", "Imaginative"]
+  ];
+  return labels.filter(([axis]) => state[axis] >= 68).slice(0, 3).map(([, label]) => label);
+}

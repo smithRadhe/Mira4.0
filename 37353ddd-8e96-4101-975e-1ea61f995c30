@@ -1,0 +1,155 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+model User {
+  id            String      @id @default(cuid())
+  name          String?
+  email         String?     @unique
+  emailVerified DateTime?
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
+  companions    Companion[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+model Account {
+  id                String @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  @@unique([provider,providerAccountId])
+}
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+}
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+  @@unique([identifier,token])
+}
+model Companion {
+  id              String @id @default(cuid())
+  userId          String
+  name            String
+  relationship    String @default("companion")
+  baseTraits      Json
+  backstory       String @db.Text
+  speakingStyle   String?
+  appearancePrompt String? @db.Text
+  avatarSeedUrl   String?
+  identityCore    String? @db.Text
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  psyche PsycheState?
+  notes SharedNote[]
+  memories MemoryNode[]
+  messages Message[]
+  media GeneratedMedia[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([userId])
+}
+model PsycheState {
+  id          String @id @default(cuid())
+  companionId String @unique
+  baseline    Json
+  current     Json
+  updatedAt   DateTime @updatedAt
+  companion Companion @relation(fields:[companionId],references:[id],onDelete:Cascade)
+}
+model PsycheHistory {
+  id          String @id @default(cuid())
+  companionId String
+  snapshot    Json
+  trigger     String
+  createdAt   DateTime @default(now())
+  @@index([companionId,createdAt])
+}
+model SharedNote {
+  id          String @id @default(cuid())
+  companionId String
+  category    String
+  content     String @db.Text
+  updatedAt   DateTime @updatedAt
+  companion Companion @relation(fields:[companionId],references:[id],onDelete:Cascade)
+  @@index([companionId,category])
+}
+model MemoryNode {
+  id          String @id @default(cuid())
+  companionId String
+  kind        String
+  content     String @db.Text
+  importance  Float @default(0.5)
+  embedding   Unsupported("vector(768)")?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  companion Companion @relation(fields:[companionId],references:[id],onDelete:Cascade)
+  @@index([companionId,kind])
+}
+model Message {
+  id          String @id @default(cuid())
+  companionId String
+  role        String
+  content     String @db.Text
+  modality    String @default("text")
+  clientId    String?
+  createdAt   DateTime @default(now())
+  companion Companion @relation(fields:[companionId],references:[id],onDelete:Cascade)
+  @@unique([companionId,clientId])
+  @@index([companionId,createdAt])
+}
+model GroupChat {
+  id        String @id @default(cuid())
+  ownerId   String
+  title     String
+  memberIds Json
+  createdAt DateTime @default(now())
+  @@index([ownerId])
+}
+model GeneratedMedia {
+  id          String @id @default(cuid())
+  companionId String
+  kind        String
+  objectKey   String
+  prompt      String? @db.Text
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime?
+  companion Companion @relation(fields:[companionId],references:[id],onDelete:Cascade)
+  @@index([companionId,createdAt])
+}
+model Story {
+  id        String @id @default(cuid())
+  ownerId   String
+  mediaUrl  String
+  caption   String?
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  @@index([ownerId,expiresAt])
+}
+model DailyScheduleLog {
+  id          String @id @default(cuid())
+  companionId String
+  slot        String
+  outcome     String
+  createdAt   DateTime @default(now())
+  @@index([companionId,createdAt])
+}

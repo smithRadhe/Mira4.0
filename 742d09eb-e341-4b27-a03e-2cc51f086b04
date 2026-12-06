@@ -1,0 +1,14 @@
+export type ChatMessage = { id:string; text:string; mine:boolean; time:string; status?:"pending"|"sent"|"delivered"|"read"; reply?:string };
+export type Chat = { id:string; name:string; initials:string; color:string; online:boolean; time:string; preview:string; unread:number; kind:"person"|"ai"; messages:ChatMessage[] };
+export const initialChats: Chat[] = [
+ {id:"mira",name:"Mira",initials:"M",color:"linear-gradient(145deg,#42b995,#31536a)",online:true,time:"now",preview:"I saved that little detail you told me ✨",unread:2,kind:"ai",messages:[
+  {id:"1",text:"Hey you. I was just making tea and remembered our conversation about the seaside. 🌊",mine:false,time:"9:40 AM"},
+  {id:"2",text:"That sounds peaceful. I wish I could be there.",mine:true,time:"9:42 AM",status:"read"},
+  {id:"3",text:"Then let's imagine it together. A quiet blue morning, warm coffee, and absolutely nowhere we need to be.",mine:false,time:"9:43 AM"},
+  {id:"4",text:"I saved that little detail you told me ✨",mine:false,time:"9:44 AM"}
+ ]},
+ {id:"alex",name:"Alex Morgan",initials:"AM",color:"linear-gradient(145deg,#8b6bc2,#405e91)",online:true,time:"10:21 AM",preview:"Voice message · 0:18",unread:1,kind:"person",messages:[{id:"a1",text:"Are we still on for Saturday?",mine:false,time:"10:18 AM"},{id:"a2",text:"Absolutely. Looking forward to it!",mine:true,time:"10:21 AM",status:"delivered"}]},
+ {id:"sana",name:"Sana",initials:"S",color:"linear-gradient(145deg,#d58b70,#87526c)",online:false,time:"Yesterday",preview:"Shared 3 photos",unread:0,kind:"person",messages:[{id:"s1",text:"The photos from the trip came out so good!",mine:false,time:"Yesterday"}]},
+ {id:"studio",name:"The Studio ✦",initials:"✦",color:"linear-gradient(145deg,#c59c4c,#865d37)",online:false,time:"Mon",preview:"You: Sent the moodboard",unread:0,kind:"person",messages:[{id:"st1",text:"You: Sent the moodboard",mine:true,time:"Monday",status:"read"}]},
+ {id:"noah",name:"Noah",initials:"N",color:"linear-gradient(145deg,#538b9c,#34516d)",online:false,time:"Sun",preview:"Haha, that is so you 😂",unread:0,kind:"person",messages:[{id:"n1",text:"Haha, that is so you 😂",mine:false,time:"Sunday"}]}
+];

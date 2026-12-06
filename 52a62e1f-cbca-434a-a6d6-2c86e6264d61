@@ -1,0 +1,80 @@
+const DB_NAME = "mira-offline";
+const DB_VERSION = 1;
+const STORE = "outbox";
+
+export type OutboxMessage = {
+  id: string;
+  conversationId: string;
+  text: string;
+  createdAt: number;
+  status: "pending" | "sent";
+};
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") return reject(new Error("IndexedDB unavailable"));
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE)) {
+        const store = db.createObjectStore(STORE, { keyPath: "id" });
+        store.createIndex("conversationId", "conversationId");
+        store.createIndex("createdAt", "createdAt");
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+export async function savePendingMessage(message: OutboxMessage) {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).put(message);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
+export async function listPendingMessages(conversationId?: string): Promise<OutboxMessage[]> {
+  const db = await openDb();
+  const result = await new Promise<OutboxMessage[]>((resolve, reject) => {
+    const tx = db.transaction(STORE, "readonly");
+    const store = tx.objectStore(STORE);
+    const request = conversationId
+      ? store.index("conversationId").getAll(conversationId)
+      : store.getAll();
+    request.onsuccess = () => resolve((request.result as OutboxMessage[]).filter(x => x.status === "pending"));
+    request.onerror = () => reject(request.error);
+  });
+  db.close();
+  return result.sort((a,b) => a.createdAt - b.createdAt);
+}
+
+export async function markMessageSent(id: string) {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    const request = store.get(id);
+    request.onsuccess = () => {
+      if (request.result) store.put({ ...request.result, status: "sent" });
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
+export async function clearOfflineData() {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}

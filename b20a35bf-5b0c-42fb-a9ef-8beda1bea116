@@ -1,0 +1,46 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+const UpdateIdentity = z.object({
+  characterId: z.string().min(1),
+  identityCore: z.string().max(12000).nullable().optional(),
+  speakingStyle: z.string().max(1000).nullable().optional(),
+  backstory: z.string().max(12000).optional()
+}).refine(data => data.identityCore !== undefined || data.speakingStyle !== undefined || data.backstory !== undefined);
+
+export async function GET(req: Request) {
+  const session = await auth();
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const characterId = new URL(req.url).searchParams.get("characterId");
+  if (!characterId) return NextResponse.json({ error: "characterId is required" }, { status: 400 });
+  const companion = await prisma.companion.findFirst({
+    where: { id: characterId, userId: session.user.id },
+    select: {
+      id: true, name: true, relationship: true, identityCore: true,
+      speakingStyle: true, backstory: true, baseTraits: true,
+      psyche: true, createdAt: true, updatedAt: true
+    }
+  });
+  if (!companion) return NextResponse.json({ error: "Companion not found" }, { status: 404 });
+  return NextResponse.json({ companion });
+}
+
+export async function PATCH(req: Request) {
+  const session = await auth();
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const parsed = UpdateIdentity.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Invalid request", details: parsed.error.flatten() }, { status: 400 });
+  const { characterId, ...changes } = parsed.data;
+  const result = await prisma.companion.updateMany({
+    where: { id: characterId, userId: session.user.id },
+    data: changes
+  });
+  if (!result.count) return NextResponse.json({ error: "Companion not found" }, { status: 404 });
+  const companion = await prisma.companion.findFirst({
+    where: { id: characterId, userId: session.user.id },
+    select: { id: true, name: true, identityCore: true, speakingStyle: true, backstory: true, updatedAt: true }
+  });
+  return NextResponse.json({ companion });
+}
