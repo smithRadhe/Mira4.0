@@ -1,0 +1,16 @@
+{
+  "name": "Mira — Companion Messenger",
+  "short_name": "Mira",
+  "description": "A private messenger with an AI companion layer.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#07110f",
+  "theme_color": "#07110f",
+  "categories": ["social", "lifestyle", "communication"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
